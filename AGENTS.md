@@ -326,6 +326,14 @@ main.py       <- depends on everything; imports agents/serialization/state
   works opened straight off disk and prints cleanly. Served at `/static/user-guide.html`
   (thus behind nginx auth like everything else) and linked from the help modal. Keep it in
   sync when the workflow or the button labels change — it names real buttons verbatim.
+- **Google Drive link converter:** a header button (**🔗 Convert Google Drive Link**) plus a
+  small one under the event form's Image URL field opens `#driveLinkModal`: paste a Drive
+  *share* link → `POST /api/tools/direct-image-url` → the direct
+  `drive.google.com/uc?export=download&id=…` form, with Copy (falls back to select-all when
+  the Clipboard API is unavailable, e.g. plain HTTP) and, when opened from the form, **Use
+  this link** to write it back into the field. The endpoint calls the *same*
+  `eventbrite_api.direct_image_url()` the agent uses, so the manual and automatic paths can't
+  diverge. Non-Drive links come back unchanged with a note.
 - **Field tooltips:** a small **?** marker sits to the right of many field labels in the
   New Event, New Website, Settings, and Eventbrite-config dialogs. They show on hover only
   (no focus trigger — that caused them to auto-open when a dialog opened). Tip boxes are

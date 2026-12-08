@@ -1089,6 +1089,102 @@ document.getElementById("websiteForm").addEventListener("submit", async (e) => {
     loadWebsites();
 });
 
+// ---------- Google Drive link converter ----------
+// Google Drive *share* links open a viewer page, so a calendar site can't use them as
+// an image. The server exposes the same rewrite the agent applies automatically
+// (/api/tools/direct-image-url) so a human can convert one by hand — e.g. to paste
+// into a calendar form during review, when the AI isn't in the loop.
+const driveLinkModal = document.getElementById("driveLinkModal");
+const driveLinkInput = document.getElementById("driveLinkInput");
+const driveLinkResult = document.getElementById("driveLinkResult");
+const driveLinkResultWrap = document.getElementById("driveLinkResultWrap");
+const driveLinkNote = document.getElementById("driveLinkNote");
+const driveLinkCopyBtn = document.getElementById("driveLinkCopyBtn");
+const driveLinkUseBtn = document.getElementById("driveLinkUseBtn");
+let driveLinkTargetField = null;   // set when opened from the event form's image field
+
+function resetDriveLinkModal(prefill) {
+    driveLinkInput.value = prefill || "";
+    driveLinkResult.value = "";
+    driveLinkResultWrap.hidden = true;
+    driveLinkNote.hidden = true;
+    driveLinkNote.textContent = "";
+    driveLinkCopyBtn.hidden = true;
+    driveLinkCopyBtn.textContent = "Copy link";
+    driveLinkUseBtn.hidden = true;
+}
+
+function openDriveLinkModal(prefill, targetField) {
+    driveLinkTargetField = targetField || null;
+    resetDriveLinkModal(prefill);
+    driveLinkModal.showModal();
+    driveLinkInput.focus();
+}
+
+async function convertDriveLink() {
+    const raw = driveLinkInput.value.trim();
+    if (!raw) { driveLinkInput.focus(); return; }
+    driveLinkNote.hidden = true;
+    try {
+        const r = await fetchJSON("/api/tools/direct-image-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: raw }),
+        });
+        driveLinkResult.value = r.url;
+        driveLinkResultWrap.hidden = false;
+        driveLinkCopyBtn.hidden = false;
+        driveLinkUseBtn.hidden = !driveLinkTargetField;
+        driveLinkNote.hidden = false;
+        if (r.changed) {
+            driveLinkNote.textContent = "Converted — this is the link to paste into the image field.";
+        } else if (r.is_drive) {
+            driveLinkNote.textContent = "That already looks like a direct Drive link, so it was left as-is.";
+        } else {
+            driveLinkNote.textContent = "That isn't a Google Drive link, so it was left unchanged — "
+                + "if it ends in .jpg/.png/.gif/.webp it's already usable.";
+        }
+    } catch (err) {
+        driveLinkNote.hidden = false;
+        driveLinkNote.textContent = "Could not convert that link: " + err.message;
+    }
+}
+
+document.getElementById("driveLinkBtn").onclick = () => openDriveLinkModal("");
+document.getElementById("driveLinkConvertBtn").onclick = convertDriveLink;
+document.getElementById("driveLinkClearBtn").onclick = () => resetDriveLinkModal("");
+document.getElementById("driveLinkCloseBtn").onclick = () => driveLinkModal.close();
+driveLinkInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); convertDriveLink(); }
+});
+driveLinkCopyBtn.onclick = async () => {
+    const text = driveLinkResult.value;
+    if (!text) return;
+    try {
+        await navigator.clipboard.writeText(text);
+        driveLinkCopyBtn.textContent = "Copied ✓";
+    } catch (_) {
+        // Clipboard API needs a secure context (https or localhost). Fall back to
+        // selecting the text so the user can copy it themselves.
+        driveLinkResult.select();
+        driveLinkCopyBtn.textContent = "Select + copy (Ctrl/Cmd+C)";
+    }
+};
+
+driveLinkUseBtn.onclick = () => {
+    if (!driveLinkTargetField || !driveLinkResult.value) return;
+    driveLinkTargetField.value = driveLinkResult.value;
+    driveLinkTargetField.dispatchEvent(new Event("input", { bubbles: true }));
+    driveLinkModal.close();
+};
+
+// The image field in the event dialog: convert whatever is already in it.
+document.getElementById("imageConvertBtn").onclick = async () => {
+    const field = document.getElementById("eventForm").elements["image"];
+    openDriveLinkModal(field.value || "", field);
+    if (field.value) await convertDriveLink();
+};
+
 // ---------- Settings ----------
 document.getElementById("settingsBtn").onclick = async () => {
     try { await loadSettingsForm(); settingsModal.showModal(); }

@@ -29,6 +29,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;          /* wrap instead of forcing page-level h-scroll */
+    gap: 10px 16px;
     padding: 18px 28px;
     border-bottom: 1px solid var(--border);
     position: sticky;
@@ -40,7 +42,19 @@ body {
 .brand { display: flex; align-items: center; gap: 14px; }
 .logo { font-size: 34px; }
 .header-groups { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.header-actions { display: flex; gap: 8px; }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* The Drive-link label is the longest header button; use the short form when space
+   is tight so the header stays one row as long as possible (aria-label unchanged). */
+.lbl-short { display: none; }
+@media (max-width: 1150px) {
+    /* Keep the header on one row: the Drive-link button becomes icon-only here
+       (its aria-label/tooltip still name it, and the event form has the full one). */
+    .lbl-full, .lbl-short { display: none; }
+    .app-header { padding: 12px 16px; }
+    .header-groups { gap: 10px; }
+    .header-actions { gap: 6px; }
+    #driveLinkBtn { padding: 9px 12px; }
+}
 .view-switch { display: flex; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); padding: 4px; border-radius: 10px; }
 .view-switch .btn.view { border: none; background: transparent; padding: 7px 16px; color: var(--muted); }
 .view-switch .btn.view:hover { color: var(--text); background: #2b3547; }
@@ -367,6 +381,22 @@ dialog::backdrop { background: rgba(0,0,0,0.55); }
 #eventModal .modal-actions { margin-top: 6px; }
 .divider { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.modal-actions.start { justify-content: flex-start; }
+
+/* Small inline buttons (e.g. the Drive-link converter under the image field) */
+.btn.tiny { padding: 5px 10px; font-size: 12px; align-self: flex-start; }
+
+/* Google Drive link converter: a compact utility dialog, not a form */
+#driveLinkModal { width: min(560px, 92vw); }
+#driveLinkModal .help-wrap { display: flex; flex-direction: column; gap: 10px; }
+#driveLinkModal h2 { margin: 0; font-size: 1.15rem; }
+#driveLinkModal p { margin: 0; font-size: 13px; line-height: 1.5; }
+#driveLinkModal label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+/* `display: flex` above would beat the UA's [hidden] rule, so state it explicitly. */
+#driveLinkModal [hidden] { display: none; }
+#driveLinkModal input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+#driveLinkModal .modal-actions { margin-top: 2px; }
+#driveLinkModal code { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; font-size: 11px; }
 
 /* Interact */
 .interact { display: flex; gap: 8px; }

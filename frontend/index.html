@@ -26,6 +26,7 @@
                 <button id="refreshBtn" class="btn" title="Reload data from the Google Sheet">↻ Refresh</button>
                 <button id="newEventBtn" class="btn primary">+ New Event</button>
                 <button id="newWebsiteBtn" class="btn">+ Website</button>
+                <button id="driveLinkBtn" class="btn" title="Turn a Google Drive share link into a direct image link" aria-label="Convert Google Drive Link"><span aria-hidden="true">🔗</span> <span class="lbl-full">Convert Google Drive Link</span><span class="lbl-short">Convert link</span></button>
                 <button id="settingsBtn" class="btn">⚙️ Settings</button>
                 <button id="helpBtn" class="btn help-btn" title="How to use this app">?</button>
             </div>
@@ -157,7 +158,8 @@
                             <b>File ▸ Share ▸ Copy link</b>, then paste it. The application will automatically handle it.
                         </span>
                     </span>
-                </span><input type="url" name="image" required></label>
+                </span><input type="url" name="image" required>
+                <button type="button" class="btn tiny" id="imageConvertBtn" title="Convert a Google Drive share link into a direct image link">🔗 Convert Google Drive Link</button></label>
             <label><span class="inrow">Start Date
                     <span class="tip" tabindex="0"><span class="tip-q">?</span><span class="tip-box">When the event starts.</span></span>
                 </span><input type="datetime-local" name="start_date" required></label>
@@ -281,6 +283,35 @@
                 <button type="submit" class="btn primary">Save Settings</button>
             </div>
         </form>
+    </dialog>
+
+    <!-- Google Drive link converter (manual entry helper) -->
+    <dialog id="driveLinkModal">
+        <div class="help-wrap">
+            <h2>Convert a Google Drive link</h2>
+            <p class="muted">
+                Google Drive <b>share</b> links open a viewer page, so calendar sites can't use
+                them as an image. Paste one here to get the <b>direct</b> link
+                (<code>drive.google.com/uc?export=download&amp;id=…</code>) — that's what to
+                paste into the calendar's image field.
+            </p>
+            <label class="wide">Google Drive share link
+                <input type="url" id="driveLinkInput" placeholder="https://drive.google.com/file/d/FILE_ID/view?usp=sharing">
+            </label>
+            <div class="modal-actions start">
+                <button type="button" id="driveLinkConvertBtn" class="btn primary">Convert</button>
+                <button type="button" id="driveLinkClearBtn" class="btn">Clear</button>
+            </div>
+            <label class="wide" id="driveLinkResultWrap" hidden>Direct image link
+                <input type="text" id="driveLinkResult" readonly>
+            </label>
+            <p class="muted" id="driveLinkNote" hidden></p>
+            <div class="modal-actions">
+                <button type="button" id="driveLinkUseBtn" class="btn primary" hidden>Use this link</button>
+                <button type="button" id="driveLinkCopyBtn" class="btn" hidden>Copy link</button>
+                <button type="button" id="driveLinkCloseBtn" class="btn">Close</button>
+            </div>
+        </div>
     </dialog>
 
     <!-- How-to-use help dialog -->

@@ -173,6 +173,29 @@ async def health():
     }
 
 
+# ----------------------------- Small tools -----------------------------------
+@app.post('/api/tools/direct-image-url')
+async def convert_drive_link(payload: dict):
+    """Turn a pasted Google Drive share link into a direct image URL.
+
+    The same transformation `eventbrite_api.direct_image_url()` applies when the
+    agent fills a form — exposed here so a human can convert a link by hand (e.g.
+    to paste into a calendar site during review). Pure string work, no download.
+    """
+    raw = str(payload.get('url') or '').strip()
+    if not raw:
+        raise HTTPException(400, 'url is required')
+    if len(raw) > 2000:
+        raise HTTPException(400, 'that does not look like a link')
+    converted = eventbrite_api.direct_image_url(raw)
+    return {
+        'ok': True,
+        'url': converted,
+        'changed': converted != raw,
+        'is_drive': converted != raw or 'drive.google.com' in raw.lower(),
+    }
+
+
 # ----------------------------- Idle activity ---------------------------------
 @app.get('/api/activity')
 async def activity():
