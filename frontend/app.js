@@ -255,6 +255,7 @@ let browserStreamingWid = null;
 let browserVW = 0, browserVH = 0; // live page viewport size (natural frame dims)
 let browserHintOverride = "";   // transient hint text (native-picker tip) shown in place of defaults
 let pendingScroll = null;        // coalesced wheel deltas waiting to flush
+let scrollCarry = { dx: 0, dy: 0 };  // sub-pixel remainder carried between flushes
 let browserHadFrame = false;     // a live frame has been shown for this stream
 let browserInteractive = false;  // server's last reported interactivity (sticky across reconnects)
 let browserLastMsg = 0;          // timestamp of the last WS message (staleness watchdog)
@@ -472,23 +473,46 @@ function browserCoord(e) {
         if (!streamOpen() && !browserHadFrame) return; // no live page: let the app page scroll normally
         e.preventDefault();
         const { x, y } = browserCoord(e);
-        // Normalize per-notch wheel deltas (Firefox: 3, Safari: 40) to roughly
-        // pixel units so a single notch scrolls a sensible amount everywhere.
-        const rawDx = e.deltaX || 0, rawDy = e.deltaY || 0;
-        const notch = Math.abs(rawDy) < 20 && Math.abs(rawDy) > 0 ? rawDy * 40 : rawDy;
-        const notchX = Math.abs(rawDx) < 20 && Math.abs(rawDx) > 0 ? rawDx * 40 : rawDx;
+        // Convert to pixels using the event's OWN unit (deltaMode), never its
+        // magnitude. Chrome reports pixel deltas for BOTH a mouse notch (~100px)
+        // and a touchpad (1-15px, streaming with momentum), so guessing "small
+        // value => it must be line units" multiplied every touchpad event by 40:
+        // a gentle two-finger scroll arrived as ~1200px per flush, a flick as
+        // ~5000px — i.e. it jumped whole pages. Firefox really does use line
+        // units (deltaY=3, deltaMode=1), which is what deltaMode is for.
+        const toPixels = (d, mode) => {
+            if (mode === 1) return d * 16;                  // DOM_DELTA_LINE
+            if (mode === 2) return d * (browserVH || 800);  // DOM_DELTA_PAGE
+            return d;                                       // DOM_DELTA_PIXEL
+        };
+        const px = toPixels(e.deltaX || 0, e.deltaMode);
+        const py = toPixels(e.deltaY || 0, e.deltaMode);
         // Coalesce continuous scrolling: track pending deltas and flush at most
         // one scroll event per ~50ms. Wheel fires at framerate, so sending every
         // event would flood the WS and starve the frame stream; deltas still add
         // up correctly because we accumulate between flushes.
         if (!pendingScroll) pendingScroll = { x: 0, y: 0, dx: 0, dy: 0 };
         pendingScroll.x = x; pendingScroll.y = y;
-        pendingScroll.dx += Math.round(notchX);
-        pendingScroll.dy += Math.round(notch);
+        // Accumulate UNROUNDED: touchpad deltas are often fractional, and
+        // rounding each one (0.4 -> 1) inflated a slow scroll by ~2x on top of
+        // everything else. Round once, at flush time.
+        pendingScroll.dx += px;
+        pendingScroll.dy += py;
         if (!pendingScroll.timer) {
             pendingScroll.timer = setTimeout(() => {
                 const s = pendingScroll; pendingScroll = null;
-                if (s.dx || s.dy) browserSend({ type: "scroll", x: s.x, y: s.y, dx: s.dx, dy: s.dy });
+                // Sanity clamp: even a violent flick must not teleport the page
+                // (two viewport heights per flush is already very fast).
+                const limit = 2 * (browserVH || 800);
+                const wantX = s.dx + scrollCarry.dx;
+                const wantY = s.dy + scrollCarry.dy;
+                const dx = Math.max(-limit, Math.min(limit, Math.round(wantX)));
+                const dy = Math.max(-limit, Math.min(limit, Math.round(wantY)));
+                // Keep the sub-pixel remainder (bounded) so a very slow drag still
+                // accumulates instead of rounding to zero every flush and sticking.
+                const cap = (v) => Math.max(-1, Math.min(1, v));
+                scrollCarry = { dx: cap(wantX - dx), dy: cap(wantY - dy) };
+                if (dx || dy) browserSend({ type: "scroll", x: s.x, y: s.y, dx: dx, dy: dy });
             }, 50);
         }
     }, { passive: false });

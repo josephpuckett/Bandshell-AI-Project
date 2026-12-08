@@ -817,12 +817,14 @@ async def _handle_view_event(website_id: UUID, raw: str):
             # Move the pointer where the user is looking, then scroll NATIVELY:
             # mouse.wheel dispatches a real wheel event at the pointer, so the
             # browser scrolls whatever is under it — including content inside
-            # iframes, which a JS elementFromPoint() walk can't see. Deltas are
-            # already pixel-normalized client-side (~120px/notch).
+            # iframes, which a JS elementFromPoint() walk can't see. Deltas arrive
+            # already converted to pixels client-side (by deltaMode: a mouse notch
+            # is ~100px, a touchpad event a few px); clamp anyway so a buggy or
+            # hostile client can't teleport the page in one wheel call.
             x = float(ev.get('x') or 0)
             y = float(ev.get('y') or 0)
-            dx = int(ev.get('dx', 0))
-            dy = int(ev.get('dy', 0))
+            dx = max(-5000, min(5000, int(ev.get('dx', 0) or 0)))
+            dy = max(-5000, min(5000, int(ev.get('dy', 0) or 0)))
             if not (dx or dy):
                 return
             try:

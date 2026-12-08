@@ -462,7 +462,13 @@ main.py       <- depends on everything; imports agents/serialization/state
   were dropped client-side and later refunded by the provider). Watch `logs/llm_usage.jsonl`
   for `"finish": "length"` — that means max_tokens is cutting a response short.
 - **Embedded browser view:** scroll is proxied with pointer-move (native `mouse.wheel`,
-  works in all phases incl. view-only panning; iframes handled). If viewing through a
+  works in all phases incl. view-only panning; iframes handled). Wheel deltas are converted
+  to pixels by **`deltaMode`**, never by magnitude: Chrome sends *pixel* deltas for both a
+  mouse notch (~100px) and a touchpad (1–15px, streaming with momentum), so the old
+  "small value ⇒ line units, multiply by 40" heuristic made every touchpad event 40× too
+  big (a gentle scroll arrived as ~1200px per flush — the page jumped). Firefox is the one
+  that really uses lines (`deltaMode=1`, `deltaY=3`). Deltas are accumulated unrounded and
+  a bounded sub-pixel carry survives between flushes, so a very slow drag still moves. If viewing through a
   tunnel ever fails with WS 404/1006, the nginx upgrade headers are missing (see How to
   Run) — or, with ngrok free tier, the connection cap was hit; a possible future fallback
   is HTTP polling of a `/frame` endpoint.
